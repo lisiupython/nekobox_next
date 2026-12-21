@@ -311,8 +311,6 @@ void MainWindow::menu_server_about_to_show(QMenu *menu_server) {
     speedtestRunning.unlock();
     menu_server->removeAction(ui->menu_stop_testing);
   }
-
-  RegisterHiddenMenuShortcuts();
 }
 
 void SelectDialog::onOk(int selectedIndex) {
@@ -905,7 +903,6 @@ MainWindow::MainWindow(QWidget *parent)
   connect(ui->menu_reset_panels, &QAction::triggered, this, [this] {
     MainWindowState::restoreSplitter(ui->splitter, {});
   });
-  addAction(ui->menu_reset_panels);
   updateLogColors(isDarkMode() || theme.toLower() == "qdarkstyle");
   qvLogDocument->setUndoRedoEnabled(false);
   qvLogDocument->setMaximumBlockCount(kMaxLogBufferLines);
@@ -2462,7 +2459,6 @@ void MainWindow::prepare_exit() {
   this->hide();
   Configs::dataStore->prepare_exit = true;
   //
-  RegisterHiddenMenuShortcuts(true);
   RegisterHotkey(true);
   if (Configs::dataStore->system_dns_set)
     set_system_dns(false, false);
@@ -3349,6 +3345,9 @@ void MainWindow::refresh_proxy_list_impl_refresh_data(const int &id,
       ui->proxyListTable->setUpdatesEnabled(true);
       return;
     }
+    ui->proxyListTable->setUpdatesEnabled(true);
+    tableModel->notifyProfileChanged(id);
+    return;
   } else {
     ui->proxyListTable->blockSignals(true);
     int row = 0;
@@ -4784,7 +4783,6 @@ void MainWindow::on_tabWidget_customContextMenuRequested(const QPoint &p) {
     }
   }
 return_deffer:
-  RegisterHiddenMenuShortcuts();
   return;
 }
 
@@ -4864,32 +4862,6 @@ void MainWindow::RegisterHotkey(bool unregister) {
 #endif
 }
 
-void MainWindow::RegisterHiddenMenuShortcuts(QMenu *menu) {
-  for (const auto &action : menu->actions()) {
-
-    if (!action->shortcut().toString().isEmpty()) {
-      hiddenMenuShortcuts.append(std::make_shared<QShortcut>(
-          action->shortcut(), this, [=, this]() { action->trigger(); }));
-    }
-  }
-}
-
-void MainWindow::RegisterHiddenMenuShortcuts(bool unregister) {
-  for (const auto s : hiddenMenuShortcuts) {
-    s->deleteLater();
-  }
-  hiddenMenuShortcuts.clear();
-
-  if (unregister)
-    return;
-
-  RegisterHiddenMenuShortcuts(ui->menuHidden_menu);
-  //  RegisterHiddenMenuShortcuts(ui->menu_server);
-  //  RegisterHiddenMenuShortcuts(ui->menu_test);
-  //  RegisterHiddenMenuShortcuts(ui->menu_share_item);
-  //  RegisterHiddenMenuShortcuts(ui->menu_profiles);
-}
-
 void MainWindow::setActionsData() {
   // assign ids to menu actions so that we can save and restore them
   ui->menu_add_from_input->setData(QString("m2"));
@@ -4928,6 +4900,10 @@ void MainWindow::setActionsData() {
   ui->menu_toggle_searchbox->setData(QString("m42"));
   ui->menu_update_profile_clipboard->setData(QString("m43"));
   ui->menu_update_profile_file->setData(QString("m44"));
+  ui->menu_copy_links->setData(QString("m45"));
+  ui->menu_copy_links_nkr->setData(QString("m46"));
+  ui->menu_start->setData(QString("m47"));
+  ui->menu_reset_panels->setData(QString("m48"));
 }
 
 QList<QAction *> MainWindow::getActionsForShortcut() {
@@ -4971,14 +4947,32 @@ void MainWindow::loadShortcuts() {
     if (data.isNull() || (data_string = data.toString()).isEmpty())
       continue;
     if (mp.count(data_string) == 0) {
-      action->setShortcut(QKeySequence());
+      continue;
     } else {
       QString str;
       QKeySequence seq(str = mp[data_string].toString());
       action->setShortcut(seq);
     }
   }
-  RegisterHiddenMenuShortcuts();
+  QMap<QKeySequence, QAction *> registeredShortcuts;
+  for (QAction *action : getActionsForShortcut()) {
+    const auto shortcut = action->shortcut();
+    if (shortcut.isEmpty()) {
+      continue;
+    }
+    if (registeredShortcuts.contains(shortcut)) {
+      qWarning() << "Ignoring duplicate shortcut" << shortcut.toString()
+                 << "for" << action->objectName() << "; already used by"
+                 << registeredShortcuts.value(shortcut)->objectName();
+      action->setShortcut(QKeySequence());
+      continue;
+    }
+    registeredShortcuts.insert(shortcut, action);
+    if (!action->associatedWidgets().contains(this)) {
+      addAction(action);
+    }
+    action->setShortcutContext(Qt::WindowShortcut);
+  }
 }
 /*
 

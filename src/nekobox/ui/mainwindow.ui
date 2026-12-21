@@ -953,16 +953,10 @@ QSplitter#splitter::handle:vertical:hover { background: palette(highlight); }</s
    <property name="text">
     <string notr="true">Tcp Ping</string>
    </property>
-   <property name="shortcut">
-    <string notr="true">Ctrl+Shift+T</string>
-   </property>
   </action>
   <action name="menu_url_test">
    <property name="text">
     <string notr="true">Url Test</string>
-   </property>
-   <property name="shortcut">
-    <string notr="true">Ctrl+Shift+U</string>
    </property>
   </action>
   <action name="menu_clear_test_result">
@@ -978,7 +972,7 @@ QSplitter#splitter::handle:vertical:hover { background: palette(highlight); }</s
     <string>Export %1 config</string>
    </property>
    <property name="shortcut">
-    <string notr="true">Ctrl+E</string>
+    <string notr="true">Ctrl+Shift+E</string>
    </property>
   </action>
   <action name="menu_reset_traffic">
@@ -1030,9 +1024,6 @@ QSplitter#splitter::handle:vertical:hover { background: palette(highlight); }</s
    <property name="text">
     <string>Move</string>
    </property>
-   <property name="shortcut">
-    <string notr="true">Ctrl+M</string>
-   </property>
   </action>
   <action name="actionStart_with_system">
    <property name="checkable">
@@ -1069,9 +1060,6 @@ QSplitter#splitter::handle:vertical:hover { background: palette(highlight); }</s
   <action name="menu_full_test">
    <property name="text">
     <string>Full Test</string>
-   </property>
-   <property name="shortcut">
-    <string notr="true">Ctrl+Shift+F</string>
    </property>
   </action>
   <action name="menu_hotkey_settings">
@@ -1358,7 +1346,7 @@ QSplitter#splitter::handle:vertical:hover { background: palette(highlight); }</s
     <string>Toggle filter</string>
    </property>
    <property name="shortcut">
-    <string notr="true">Ctrl+S</string>
+    <string notr="true">Ctrl+Alt+S</string>
    </property>
   </action>
   <action name="menu_unselect_all">

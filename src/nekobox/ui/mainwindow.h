@@ -47,7 +47,6 @@ class JsUpdaterWindow;
 #include <QSystemTrayIcon>
 #include <QProcess>
 #include <QTextDocument>
-#include <QShortcut>
 #include <QSemaphore>
 #include <QMutex>
 #include <QThreadPool>
@@ -426,9 +425,6 @@ private:
     libcore::SpeedTestResult currentTestResult;
     DownloadProgressReport currentDownloadReport; // could use a list, but don't think can show more than one anyways
 
-    // shortcuts
-    QList<std::shared_ptr<QShortcut>> hiddenMenuShortcuts;
-
     QMap<QString, QString> remoteRouteProfileNames;
     QStringList remoteRouteProfiles;
     std::function<QString(QString, QString*, bool*)> remoteRouteProfileGetter;
@@ -469,10 +465,6 @@ private:
     void dropEvent(QDropEvent* event) override;
 
     void HotkeyEvent(const QString &key);
-
-    void RegisterHiddenMenuShortcuts(bool unregister = false);
-
-    void RegisterHiddenMenuShortcuts(QMenu * menu);
 
     void setActionsData();
 

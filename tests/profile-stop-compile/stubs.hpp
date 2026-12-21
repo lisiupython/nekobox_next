@@ -104,5 +104,5 @@ struct MainWindow {
     void refresh_proxy_list(int);
     void refresh_status();
     void refresh_proxy_list_impl_refresh_data(int, bool);
-    void profile_stop(bool crash, bool block, bool manual);
+    void profile_stop(bool crash, bool block, bool manual, bool updateTraffic);
 };

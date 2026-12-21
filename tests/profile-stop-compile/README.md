@@ -1,9 +1,9 @@
-# `profile_stop` duplicate-name compile regression
+# `profile_stop` shutdown regression
 
-The production fix removes only the later `stoppingName` declaration from
-`MainWindow::profile_stop`. The earlier snapshot still comes from
-`stopping = runningCopy()`, and the existing worker captures it by value for its
-log message. No stop control flow, synchronization, state, or cleanup is changed.
+The test compiles the exact `MainWindow::profile_stop` definition and protects
+the captured profile-name snapshot. It also checks that final statistics
+collection is conditional, so application exit can stop a profile without
+waiting for the stats RPC.
 
 ## Run
 
@@ -12,12 +12,10 @@ Requirements: Python 3 and a GCC/Clang-compatible C++20 driver (`CXX`, or `g++`)
 
 ```sh
 python3 tests/test_profile_stop_compile.py
-python3 tests/test_profile_stop_compile.py --ref a536846c9c74dd8fb104dce3319cbd9672920bb3
 ```
 
-The second command deliberately tests the broken baseline and must fail. On GCC
-14.2, its compiler diagnostic reports a conflicting declaration at line 937 and
-the prior declaration at line 885. The fixed source passes both tests:
+The source checks cover the worker's value capture and the conditional final
+stats update:
 
 - The exact function definition, extracted without rewriting its body, passes
   `-std=c++20 -Wall -Wextra -Werror -fsyntax-only`.
@@ -37,6 +35,5 @@ linking, or execution: the check does not run a stop operation, a worker, GUI
 events, RPC, a profile, or a VPN. Its source assertions describe bindings rather
 than demonstrating runtime behavior.
 
-This test catches the local C++ redeclaration and protects the existing snapshot
-binding. It is not a native Qt/MSVC application build and does not establish
-thread safety, object lifetime, memory use, shutdown behavior, or full CI status.
+This is not a native Qt/MSVC application build and does not establish thread
+safety, object lifetime, shutdown timing, or full CI status.

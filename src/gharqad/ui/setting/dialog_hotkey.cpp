@@ -41,22 +41,34 @@ void DialogHotkey::generateShortcutItems(const QList<QAction*>& actions)
         seqEdit2ID.insert({(size_t)(void*)kseq, (size_t)(void*)action});
         QString text = action->text();
         layout->addRow(text, kseq);
-        if (labels.count(shortcut) == 0){
+        if (!shortcut.isEmpty() && labels.count(shortcut) == 0){
             labels[shortcut] = action;
         }
+        QKeySequence previous = shortcut;
         connect(kseq, &QtExtKeySequenceEdit::keySequenceChanged, this, 
-            [this, action](const QKeySequence &key)->void{
-            if (key != 0 && labels.count(key) > 0){
+            [this, action, previous](const QKeySequence &key) mutable ->void{
+            if (!previous.isEmpty() && labels.value(previous) == action) {
+                labels.remove(previous);
+            }
+            if (key.isEmpty()) {
+                previous = key;
+                return;
+            }
+            if (labels.contains(key)){
                 auto second_action = labels[key];
                 if (second_action == action){
+                    labels[key] = action;
+                    previous = key;
                     return;
                 }
                 second_action->setShortcut(0);
                 ((QtExtKeySequenceEdit*)(void*)seqEdit2ID.right.at((size_t)(void*)second_action))->setKeySequence(0);
                 MessageBoxWarning(software_name, tr(
                     "Shortcut for '%s' action was cleared").replace("%s", second_action->text()));
-            };
+                labels.remove(key);
+            }
             labels[key] = action;
+            previous = key;
         });
     }
 }

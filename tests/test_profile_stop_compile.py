@@ -29,7 +29,7 @@ def read_function():
         )
     else:
         source = (REPO / SOURCE_PATH).read_text(encoding="utf-8")
-    start = "void MainWindow::profile_stop(bool crash, bool block, bool manual) {"
+    start = "void MainWindow::profile_stop(bool crash, bool block, bool manual, bool updateTraffic) {"
     if source.count(start) != 1:
         raise AssertionError("profile_stop signature/extraction seam changed")
     # The function's closing brace is at column zero, unlike its nested scopes.
@@ -65,7 +65,7 @@ class ProfileStopCompileTest(unittest.TestCase):
 
     def test_stopping_snapshot_is_retained_and_captured_by_value(self):
         function, _ = read_function()
-        snapshot = "const auto stoppingName = stopping->DisplayTypeAndName();"
+        snapshot = "const auto stoppingName = stopping == nullptr ? tr(\"Profile\") : stopping->DisplayTypeAndName();"
         worker = "runOnNewThread([=, this, &blocker] {"
         log = 'MW_show_log(">>>>>>>> " + tr("Stopping profile %1").arg(stoppingName));'
         self.assertEqual(function.count(snapshot), 1)
@@ -76,6 +76,12 @@ class ProfileStopCompileTest(unittest.TestCase):
         self.assertLess(function.index("auto stopping = runningCopy();"), function.index(snapshot))
         self.assertLess(function.index(snapshot), function.index(worker))
         self.assertLess(function.index(worker), function.index(log))
+
+    def test_exit_stop_can_skip_the_final_statistics_rpc(self):
+        function, _ = read_function()
+        self.assertIn("if (updateTraffic) {", function)
+        self.assertIn("Stats::trafficLooper->UpdateAll();", function)
+        self.assertIn("if (updateTraffic) {\n        Stats::trafficLooper->UpdateAll();", function)
 
 
 if __name__ == "__main__":
