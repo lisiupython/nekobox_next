@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"net"
@@ -37,9 +38,16 @@ var ExtraProcesses []*process.Process
 
 // Stop every child, including auxiliary Xray used by routing outbounds.
 func StopExtraProcesses() {
+	var wg sync.WaitGroup
 	for i := len(ExtraProcesses) - 1; i >= 0; i-- {
-		ExtraProcesses[i].Stop()
+		process := ExtraProcesses[i]
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			process.Stop()
+		}()
 	}
+	wg.Wait()
 	ExtraProcesses = nil
 	ExtraProcess = nil
 }
@@ -59,7 +67,7 @@ func IsSystemProxyEnabled() bool {
 }
 
 func ResetSystemProxy() error {
-	if IsSystemProxyEnabled() {
+	if SystemProxyController != nil {
 		return SystemProxyController.Disable()
 	}
 	return nil
@@ -87,7 +95,7 @@ func SetSystemProxy(ctx context.Context, serverAddr string, serverPort uint16, s
 	SystemProxySupportSOCKS = supportSOCKS
 
 	addr := metadata.ParseSocksaddrHostPort(serverAddr, serverPort)
-	proxy, err := settings.NewSystemProxy(ctx, addr, supportSOCKS, nil)
+	proxy, err := newSystemProxy(ctx, addr, supportSOCKS, nil)
 	if err != nil {
 		return fmt.Errorf("create system proxy: %w", err)
 	}

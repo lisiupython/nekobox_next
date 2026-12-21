@@ -193,7 +193,7 @@ func (s *server) Stop(ctx context.Context, in *gen.EmptyReq) (*gen.ErrorResp, er
 	}
 
 	if internal.InstanceCancel != nil {
-		internal.BoxInstance.CloseWithTimeout(internal.InstanceCancel, 2*time.Second, log.Println)
+		internal.BoxInstance.CloseWithTimeout(internal.InstanceCancel, 500*time.Millisecond, log.Println)
 	} else {
 		_ = internal.BoxInstance.Close()
 	}

@@ -199,7 +199,7 @@ public:
 
     void set_icons_from_flag(bool set);
 
-    void profile_stop(bool crash = false, bool block = false, bool manual = false);
+    void profile_stop(bool crash = false, bool block = false, bool manual = false, bool updateTraffic = true);
 
     bool set_spmode_system_proxy(bool enable, bool save = true);
 

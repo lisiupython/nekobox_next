@@ -67,11 +67,45 @@ static std::shared_ptr<TTransport> getThriftTransport(){
     return socket;
 }
 
+static std::shared_ptr<TTransport> getFastThriftTransport(){
+    int port = Configs::dataStore->core_port;
+    std::shared_ptr<TSocket> socket;
+    if (port > 0){
+        socket = std::make_shared<TSocket>(Configs::dataStore->core_domain, port);
+    } else {
+        socket = std::make_shared<TSocket>(Configs::dataStore->core_domain);
+    }
+    socket->setConnTimeout(kRpcConnectTimeoutMs);
+    socket->setSendTimeout(kRpcSendTimeoutMs);
+    socket->setRecvTimeout(3000);
+    return socket;
+}
+
 #define CHANNEL(X, VAL)                                                                 \
 std::shared_ptr<TTransport> socketAA(getThriftTransport());                     \
 std::shared_ptr<TTransport> transportAA(new TBufferedTransport(socketAA));                  \
 std::shared_ptr<TProtocol> protocolAA(new TBinaryProtocol(transportAA));                    \
 libcore::LibcoreServiceClient client(protocolAA);                                         \
+Status status;                                                                          \
+std::optional<libcore::VAL> reply = std::nullopt;                                       \
+try{                                                                                    \
+    transportAA->open();                                                                  \
+    status.ok = true;                                                                   \
+    libcore::VAL resp;                                                                  \
+    client.X(resp, request);                                                            \
+    transportAA->close();                                                                 \
+    reply = std::make_optional(resp);                                                   \
+} catch (TException e){                                                                 \
+    status.ok = false;                                                                  \
+    status.what = e.what();                                                             \
+    qDebug() << QString::fromUtf8(status.what.c_str());                                    \
+}
+
+#define CHANNEL_FAST(X, VAL)                                                            \
+std::shared_ptr<TTransport> socketAA(getFastThriftTransport());                     \
+std::shared_ptr<TTransport> transportAA(new TBufferedTransport(socketAA));          \
+std::shared_ptr<TProtocol> protocolAA(new TBinaryProtocol(transportAA));            \
+libcore::LibcoreServiceClient client(protocolAA);                                     \
 Status status;                                                                          \
 std::optional<libcore::VAL> reply = std::nullopt;                                       \
 try{                                                                                    \
@@ -118,7 +152,7 @@ try{                                                                            
             return "";
         }
         libcore::EmptyReq request;
-        CHANNEL(Stop, ErrorResp)
+        CHANNEL_FAST(Stop, ErrorResp)
         
         if(status.isOk()) {
             *rpcOK = true;
@@ -155,7 +189,7 @@ try{                                                                            
             return "";
         }
         libcore::EmptyReq request;
-        CHANNEL(DisableSystemProxy, ErrorResp)
+        CHANNEL_FAST(DisableSystemProxy, ErrorResp)
         if(status.isOk()) {
             *rpcOK = true;
             return QString::fromUtf8(reply->error.c_str());

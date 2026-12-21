@@ -115,19 +115,21 @@ namespace Qv2ray::components::proxy {
 
         if (nullptr == proxy_full_addr) {
             LOG("Clearing system proxy");
-            //
-            list.dwOptionCount = 1;
-            list.pOptions = new INTERNET_PER_CONN_OPTION[1];
+            list.dwOptionCount = 5;
+            list.pOptions = new INTERNET_PER_CONN_OPTION[5];
+            if (nullptr == list.pOptions) return false;
 
-            // Ensure that the memory was allocated.
-            if (nullptr == list.pOptions) {
-                // Return if the memory wasn't allocated.
-                return false;
-            }
-
-            // Set flags.
             list.pOptions[0].dwOption = INTERNET_PER_CONN_FLAGS;
             list.pOptions[0].Value.dwValue = PROXY_TYPE_DIRECT;
+            list.pOptions[1].dwOption = INTERNET_PER_CONN_PROXY_SERVER;
+            static wchar_t emptyProxy[] = L"";
+            list.pOptions[1].Value.pszValue = emptyProxy;
+            list.pOptions[2].dwOption = INTERNET_PER_CONN_PROXY_BYPASS;
+            list.pOptions[2].Value.pszValue = emptyProxy;
+            list.pOptions[3].dwOption = INTERNET_PER_CONN_AUTOCONFIG_URL;
+            list.pOptions[3].Value.pszValue = emptyProxy;
+            list.pOptions[4].dwOption = INTERNET_PER_CONN_AUTODISCOVERY_FLAGS;
+            list.pOptions[4].Value.dwValue = 0;
         } else if (isPAC) {
             LOG("Setting system proxy for PAC");
             //

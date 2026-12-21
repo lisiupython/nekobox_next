@@ -74,3 +74,14 @@ func TestFailedStartResetsSystemProxy(t *testing.T) {
 		t.Fatal("system proxy still points at a core that failed to start")
 	}
 }
+
+func TestResetSystemProxyClearsControllerEvenWhenCachedDisabled(t *testing.T) {
+	proxy := useEnabledSystemProxy(t)
+	proxy.enabled.Store(false)
+	if err := internal.ResetSystemProxy(); err != nil {
+		t.Fatalf("ResetSystemProxy = %v", err)
+	}
+	if proxy.IsEnabled() {
+		t.Fatal("ResetSystemProxy left the system proxy enabled")
+	}
+}

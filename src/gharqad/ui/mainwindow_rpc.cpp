@@ -881,8 +881,8 @@ bool MainWindow::set_spmode_system_proxy(bool enable, bool save) {
         }
     }
     #endif
-    if (enable != Configs::dataStore->spmode_system_proxy) {
-        if (enable) {
+    if (enable) {
+        if (!Configs::dataStore->spmode_system_proxy) {
             auto socks_port = Configs::dataStore->inbound_socks_port;
             #ifdef USE_CPP_PROXY_CONFIGURATOR
             SetSystemProxy(socks_port, socks_port, Configs::dataStore->proxy_scheme);
@@ -890,13 +890,15 @@ bool MainWindow::set_spmode_system_proxy(bool enable, bool save) {
             error = defaultClient->EnableSystemProxy(Configs::dataStore->inbound_address,
                 socks_port, socks_supported, &isok);
             #endif
-        } else {
-            #ifdef USE_CPP_PROXY_CONFIGURATOR
-            ClearSystemProxy();
-            #else
-            error = defaultClient->DisableSystemProxy(&isok);
-            #endif
         }
+    } else {
+        // Exit and disable must be idempotent: always clear stale OS state,
+        // even if the UI cached state already says the proxy is disabled.
+        #ifdef USE_CPP_PROXY_CONFIGURATOR
+        ClearSystemProxy();
+        #else
+        error = defaultClient->DisableSystemProxy(&isok);
+        #endif
     }
     #ifndef USE_CPP_PROXY_CONFIGURATOR
     if (isok && !error.isEmpty()) {
@@ -924,15 +926,12 @@ bool MainWindow::set_spmode_system_proxy(bool enable, bool save) {
     return enable;
 }
 
-void MainWindow::profile_stop(bool crash, bool block, bool manual) {
+void MainWindow::profile_stop(bool crash, bool block, bool manual, bool updateTraffic) {
     auto stopping = runningCopy();
-    if (stopping == nullptr) {
-        return;
-    }
-    auto id = stopping->id;
+    auto id = stopping == nullptr ? -1 : stopping->id;
     // snapshot here: the stop body runs on a worker thread, where `running` may
     // already point at a different profile by the time it is read
-    const auto stoppingName = stopping->DisplayTypeAndName();
+    const auto stoppingName = stopping == nullptr ? tr("Profile") : stopping->DisplayTypeAndName();
 
     auto profile_stop_stage2 = [=,this] {
         if (!crash) {
@@ -968,13 +967,15 @@ void MainWindow::profile_stop(bool crash, bool block, bool manual) {
     Stats::connection_lister->suspend = true;
     UpdateConnectionListWithRecreate({});
     Stats::trafficLooper->loop_mutex.lock();
-    Stats::trafficLooper->UpdateAll();
-    for (const auto &item: Stats::trafficLooper->items) {
-        if (item->id < 0) continue;
-        auto profile = Configs::profileManager->GetProfile(item->id);
-        if (profile == nullptr) continue;
-        profile->Save();
-        refresh_proxy_list(item->id);
+    if (updateTraffic) {
+        Stats::trafficLooper->UpdateAll();
+        for (const auto &item: Stats::trafficLooper->items) {
+            if (item->id < 0) continue;
+            auto profile = Configs::profileManager->GetProfile(item->id);
+            if (profile == nullptr) continue;
+            profile->Save();
+            refresh_proxy_list(item->id);
+        }
     }
     Stats::trafficLooper->loop_mutex.unlock();
 
