@@ -435,7 +435,7 @@ jobs:
         if: (matrix.allow == true || matrix.allow == 'true')
         uses: ConorMacBride/install-package@v1
         with:
-          choco: zip curl jq
+          choco: zip unzip curl jq
 
       - name: Install Customized Qt
         if: (matrix.allow == true || matrix.allow == 'true') && matrix.target != 'arm64'
