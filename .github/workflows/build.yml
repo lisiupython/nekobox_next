@@ -1,5 +1,8 @@
 name: NyameBox build matrix
 on:
+  push:
+    tags:
+      - 'v*'
   workflow_dispatch:
     inputs:
 #      tag:
@@ -96,12 +99,13 @@ jobs:
     runs-on: windows-latest
     outputs:
       tag: ${{ steps.inputs.outputs.tag }}
+      release_tag: ${{ steps.inputs.outputs.release_tag }}
       text: ${{ steps.inputs.outputs.text }}
     steps:
       - name: Checking out sources
         uses: actions/checkout@main
         with:
-          ref: 'main'
+          ref: ${{ github.event_name == 'push' && github.ref || 'main' }}
           submodules: 'false'
       - name: Run cmake tools
         shell: bash
@@ -120,7 +124,19 @@ jobs:
 
           cmake -S . -B build -DGENERATE_VERSION_AND_CHANGELOG=ON
           cmake --build build -j 16
-          set_output_file tag build/version.txt
+          if [[ "${GITHUB_EVENT_NAME}" == "push" ]]; then
+            version="$(tr -d '\r\n' < build/version.txt)"
+            tag_version="${GITHUB_REF_NAME#v}"
+            if [[ "$tag_version" != "$version" ]]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match project version $version"
+              exit 1
+            fi
+            printf 'tag=%s\n' "$version" >> "$GITHUB_OUTPUT"
+            printf 'release_tag=%s\n' "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+          else
+            set_output_file tag build/version.txt
+            set_output_file release_tag build/version.txt
+          fi
           set_output_file text build/changelog.txt
 
   build-go:
@@ -131,6 +147,7 @@ jobs:
       - get-tag-and-changelog
     env:
       INPUT_VERSION: ${{ needs.get-tag-and-changelog.outputs.tag }}
+      RELEASE_TAG: ${{ needs.get-tag-and-changelog.outputs.release_tag }}
     strategy:
       matrix:
         include:
@@ -156,7 +173,7 @@ jobs:
         if: matrix.cross_os == 'public' || ( github.event.inputs.source_only  != 'true' && (matrix.allow == true || matrix.allow == 'true') )
         uses: actions/checkout@main
         with:
-          ref: 'main'
+          ref: ${{ github.event_name == 'push' && github.ref || 'main' }}
           submodules: 'true'
       - name: Cache Common Download
         id: cache-common
@@ -219,23 +236,24 @@ jobs:
         run: |
           env INPUT_VERSION=${{ needs.get-tag-and-changelog.outputs.tag }} bash -x ./script/deploy_vendor.sh
       - name: Publish sources
-        if: matrix.cross_os == 'public' && github.event.inputs.publish == 'true' && github.event.inputs.binary_only == 'false'
+        if: matrix.cross_os == 'public' && (github.event_name == 'push' || (github.event.inputs.publish == 'true' && github.event.inputs.binary_only == 'false'))
         env:
           INPUT_VERSION: ${{ needs.get-tag-and-changelog.outputs.tag }}
+          RELEASE_TAG: ${{ needs.get-tag-and-changelog.outputs.release_tag }}
           MESSAGE: ${{ needs.get-tag-and-changelog.outputs.text }}
           GH_TOKEN: ${{ github.token }}
         run: |
           export MESSAGE="$(echo -e "${MESSAGE}")"
           PRE=""
-          if [[ ${{ github.event.inputs.pre_release }} == 'true' ]]
+          if [[ "${GITHUB_EVENT_NAME}" != "push" && "${{ github.event.inputs.pre_release }}" == "true" ]]
           then
             PRE="--prerelease"
           fi
-          if ! gh release view "${INPUT_VERSION}" >/dev/null 2>&1
+          if ! gh release view "${RELEASE_TAG}" >/dev/null 2>&1
           then
-            gh release create "${INPUT_VERSION}" --title "${INPUT_VERSION}" --notes "${MESSAGE}" $PRE
+            gh release create "${RELEASE_TAG}" --title "${INPUT_VERSION}" --notes "${MESSAGE}" $PRE
           fi
-          gh release upload "${INPUT_VERSION}" deployment/* --clobber
+          gh release upload "${RELEASE_TAG}" deployment/* --clobber
       - name: Tar files
         if: matrix.cross_os == 'public' || ( github.event.inputs.source_only  != 'true' && (matrix.allow == true || matrix.allow == 'true') )
         run: tar czvf artifacts.tgz ./deployment
@@ -259,7 +277,7 @@ jobs:
       - name: Checking out sources
         uses: actions/checkout@main
         with:
-          ref: 'main'
+          ref: ${{ github.event_name == 'push' && github.ref || 'main' }}
           submodules: 'true'
 
       - name: Create requirements.txt, add ssh key
@@ -356,12 +374,13 @@ jobs:
     env:
       ACTIONS_ALLOW_UNSECURE_COMMANDS: true
       INPUT_VERSION: ${{ needs.get-tag-and-changelog.outputs.tag }}
+      RELEASE_TAG: ${{ needs.get-tag-and-changelog.outputs.release_tag }}
     steps:
       - name: Checking out sources
         if: (matrix.allow == true || matrix.allow == 'true')
         uses: actions/checkout@main
         with:
-          ref: 'main'
+          ref: ${{ github.event_name == 'push' && github.ref || 'main' }}
           submodules: "true"
 
       - name: Setup Ninja
@@ -456,12 +475,12 @@ jobs:
           source ./script/deploy_windows.sh "${{ matrix.target }}"
 
       - name: Windows - Publish
-        if: github.event.inputs.publish == 'true' && (matrix.allow == true || matrix.allow == 'true')
+        if: (github.event_name == 'push' || github.event.inputs.publish == 'true') && (matrix.allow == true || matrix.allow == 'true')
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload "$INPUT_VERSION" ./deployment/* --clobber
+          gh release upload "$RELEASE_TAG" ./deployment/* --clobber
           
       - name: Tar files
         shell: bash
@@ -516,7 +535,7 @@ jobs:
       - name: Checking out sources
         uses: actions/checkout@main
         with:
-          ref: 'main'
+          ref: ${{ github.event_name == 'push' && github.ref || 'main' }}
           submodules: "true"
 
       - name: Download Artifacts
@@ -603,12 +622,12 @@ jobs:
       actions: read
     env:
       INPUT_VERSION: ${{ needs.get-tag-and-changelog.outputs.tag }}
-    if: github.event.inputs.publish == 'true' && (github.event_name == 'push' || github.event.inputs.source_only != 'true') && github.event.inputs.pre_release != 'true'
+    if: (github.event_name == 'push' || (github.event.inputs.publish == 'true' && github.event.inputs.source_only != 'true')) && github.event.inputs.pre_release != 'true'
     steps:
       - name: Checking out sources
         uses: actions/checkout@main
         with:
-          ref: 'main'
+          ref: ${{ github.event_name == 'push' && github.ref || 'main' }}
           submodules: "true"
       - name: Download Artifacts
         uses: actions/download-artifact@main
