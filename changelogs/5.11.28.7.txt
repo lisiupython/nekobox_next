@@ -22,3 +22,4 @@
 - Reject removed allowInsecure setting instead of silently discarding it.
 - Check bundled Xray version for automatically selected Xray profiles.
 - Add a manual Windows x64 build workflow without release publishing.
+- AI Fixes: Resolved the issue of the program taking too long to exit; fixed abnormal proxy settings after a restart; fixed the issue where shortcuts such as “Copy Node” were not working; fixed a Core panic.

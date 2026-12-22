@@ -5,6 +5,7 @@ package internal
 import (
 	"context"
 	"fmt"
+	"runtime"
 	"syscall"
 	"unsafe"
 
@@ -44,7 +45,7 @@ type internetPerConnOptionList struct {
 
 type internetPerConnOption struct {
 	Option uint32
-	Value  [8]byte
+	Value  uintptr
 }
 
 func setInternetOption(option uintptr, buffer uintptr, size uint32) error {
@@ -70,6 +71,8 @@ func setWinINetOptions(options []internetPerConnOption) error {
 		OptionCount: uint32(len(options)),
 		Options:     uintptr(unsafe.Pointer(&options[0])),
 	}
+	defer runtime.KeepAlive(options)
+	defer runtime.KeepAlive(&list)
 	if err := setInternetOption(internetOptionPerConnectionOption, uintptr(unsafe.Pointer(&list)), list.Size); err != nil {
 		return err
 	}
@@ -83,18 +86,11 @@ func setWinINetOptions(options []internetPerConnOption) error {
 }
 
 func uint32Option(option uint32, value uint32) internetPerConnOption {
-	var result internetPerConnOption
-	result.Option = option
-	*(*uint32)(unsafe.Pointer(&result.Value[0])) = value
-	return result
+	return internetPerConnOption{Option: option, Value: uintptr(value)}
 }
 
-func pointerOption(option uint32, value string) internetPerConnOption {
-	var result internetPerConnOption
-	result.Option = option
-	utf16, _ := windows.UTF16FromString(value)
-	*(*uintptr)(unsafe.Pointer(&result.Value[0])) = uintptr(unsafe.Pointer(&utf16[0]))
-	return result
+func pointerOption(option uint32, value *uint16) internetPerConnOption {
+	return internetPerConnOption{Option: option, Value: uintptr(unsafe.Pointer(value))}
 }
 
 type windowsSystemProxy struct {
@@ -113,14 +109,25 @@ func (p *windowsSystemProxy) IsEnabled() bool {
 
 func (p *windowsSystemProxy) Enable() error {
 	proxy := "http://" + p.serverAddr.String()
+	proxyValue, err := windows.UTF16PtrFromString(proxy)
+	if err != nil {
+		return fmt.Errorf("encode system proxy address: %w", err)
+	}
+	emptyValue, err := windows.UTF16PtrFromString("")
+	if err != nil {
+		return fmt.Errorf("encode empty system proxy option: %w", err)
+	}
 	options := []internetPerConnOption{
 		uint32Option(internetPerConnFlags, proxyTypeDirect|proxyTypeProxy),
-		pointerOption(internetPerConnProxyServer, proxy),
-		pointerOption(internetPerConnProxyBypass, ""),
-		pointerOption(internetPerConnAutoconfigURL, ""),
+		pointerOption(internetPerConnProxyServer, proxyValue),
+		pointerOption(internetPerConnProxyBypass, emptyValue),
+		pointerOption(internetPerConnAutoconfigURL, emptyValue),
 		uint32Option(internetPerConnAutodiscoveryFlags, 0),
 	}
-	if err := setWinINetOptions(options); err != nil {
+	err = setWinINetOptions(options)
+	runtime.KeepAlive(proxyValue)
+	runtime.KeepAlive(emptyValue)
+	if err != nil {
 		return err
 	}
 	p.enabled = true
@@ -128,14 +135,20 @@ func (p *windowsSystemProxy) Enable() error {
 }
 
 func (p *windowsSystemProxy) Disable() error {
+	emptyValue, err := windows.UTF16PtrFromString("")
+	if err != nil {
+		return fmt.Errorf("encode empty system proxy option: %w", err)
+	}
 	options := []internetPerConnOption{
 		uint32Option(internetPerConnFlags, proxyTypeDirect),
-		pointerOption(internetPerConnProxyServer, ""),
-		pointerOption(internetPerConnProxyBypass, ""),
-		pointerOption(internetPerConnAutoconfigURL, ""),
+		pointerOption(internetPerConnProxyServer, emptyValue),
+		pointerOption(internetPerConnProxyBypass, emptyValue),
+		pointerOption(internetPerConnAutoconfigURL, emptyValue),
 		uint32Option(internetPerConnAutodiscoveryFlags, 0),
 	}
-	if err := setWinINetOptions(options); err != nil {
+	err = setWinINetOptions(options)
+	runtime.KeepAlive(emptyValue)
+	if err != nil {
 		return err
 	}
 	p.enabled = false
