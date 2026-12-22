@@ -476,11 +476,12 @@ jobs:
 
       - name: Windows - Publish
         if: (github.event_name == 'push' || github.event.inputs.publish == 'true') && (matrix.allow == true || matrix.allow == 'true')
-        shell: bash
+        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload "$RELEASE_TAG" ./deployment/* --clobber
+          $assets = Get-ChildItem ./deployment -File | ForEach-Object { $_.FullName }
+          gh release upload "$env:RELEASE_TAG" @assets --clobber
           
       - name: Tar files
         shell: bash
